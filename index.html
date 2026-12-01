@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>INVENTARISASI SALURAN DRAINASE BERDASARKAN TRACK JALAN</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: #0f172a; color: #e2e8f0;
+    height: 100%; overflow: hidden;
+    -webkit-text-size-adjust: 100%; overscroll-behavior: none;
+  }
+  body {
+    display: flex; flex-direction: column; height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* ===== HEADER TOTAL ===== */
+  .total-panel {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border-bottom: 2px solid #3b82f6;
+    padding: 10px 14px 12px;
+    flex-shrink: 0; box-shadow: 0 2px 12px rgba(0,0,0,.45); z-index: 10;
+  }
+  .total-panel .head {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+  }
+  .total-panel .title {
+    font-size: 11px; font-weight: 700; letter-spacing: .5px;
+    color: #93c5fd; text-transform: uppercase;
+  }
+  .total-panel .grand-val {
+    font-size: 18px; font-weight: 800; color: #6ee7b7; line-height: 1;
+  }
+  .grand-track {
+    height: 12px; background: #334155; border-radius: 7px; overflow: hidden; margin-bottom: 8px;
+  }
+  .grand-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #3b82f6, #10b981);
+    transition: width .6s ease;
+  }
+  .type-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .mini {
+    background: #1e293b; border-radius: 6px; padding: 5px 7px;
+    border-left: 3px solid #64748b;
+  }
+  .mini .mini-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; color: #94a3b8; margin-bottom: 3px;
+  }
+  .mini .mini-head b { color: #cbd5e1; font-size: 10px; }
+  .mini .mini-val { color: #fbbf24; font-weight: 700; font-size: 10px; }
+
+  /* ===== DECK ===== */
+  .deck { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .slide {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; height: 100%;
+    padding: 16px 16px 90px;
+    display: none; flex-direction: column; opacity: 0;
+    transition: opacity .3s ease;
+    overflow-y: auto; overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .slide.active { display: flex; opacity: 1; }
+  .slide h1 { font-size: 18px; margin-bottom: 4px; color: #60a5fa; line-height: 1.25; }
+  .slide .sub { font-size: 12px; color: #94a3b8; margin-bottom: 10px; }
+
+  .tags { margin-bottom: 10px; }
+  .tag {
+    display: inline-block; background: #1e3a8a; color: #bfdbfe;
+    padding: 3px 10px; border-radius: 14px; font-size: 11px; margin: 0 5px 5px 0;
+  }
+  .tag.arteri { background: #7f1d1d; color: #fecaca; }
+  .tag.kolektor { background: #78350f; color: #fde68a; }
+  .tag.lokal { background: #14532d; color: #bbf7d0; }
+
+  /* ===== TOTAL BOX PER HALAMAN ===== */
+  .total-box {
+    background: linear-gradient(135deg, #1e3a8a, #1e293b);
+    border: 1px solid #3b82f6; border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .total-box .lbl { font-size: 12px; color: #bfdbfe; font-weight: 600; }
+  .total-box .val { font-size: 20px; font-weight: 800; color: #60a5fa; }
+  .total-box .val small { font-size: 12px; color: #93c5fd; font-weight: 600; }
+
+  /* ===== SUB-GROUP ===== */
+  .subgroup {
+    background: #1e293b; border-radius: 10px; padding: 10px 12px;
+    margin-bottom: 10px; border-left: 4px solid #3b82f6;
+  }
+  .subgroup .sg-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed #334155;
+  }
+  .subgroup .sg-title { font-size: 12.5px; color: #93c5fd; font-weight: 700; }
+  .subgroup .sg-val { font-size: 13px; color: #fbbf24; font-weight: 700; }
+
+  /* ===== ROWS ===== */
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 0; font-size: 13.5px; border-bottom: 1px solid #1e293b;
+  }
+  .row:last-child { border-bottom: none; }
+  .row .rl { display: flex; align-items: center; gap: 8px; color: #e2e8f0; }
+  .row .rl .bullet {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #334155; color: #cbd5e1; font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .row .rv { color: #fbbf24; font-weight: 700; font-size: 13px; }
+
+  /* Clickable road link */
+  .row a.road-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: #e2e8f0; text-decoration: none;
+    border-bottom: 1px dotted #3b82f6; padding-bottom: 1px;
+    transition: color .2s ease, border-color .2s ease;
+  }
+  .row a.road-link:hover,
+  .row a.road-link:focus-visible {
+    color: #93c5fd; border-bottom-color: #60a5fa;
+    outline: none;
+  }
+  .row a.road-link .ext-icon {
+    width: 11px; height: 11px; flex-shrink: 0;
+    stroke: #64748b; fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+    transition: stroke .2s ease;
+  }
+  .row a.road-link:hover .ext-icon,
+  .row a.road-link:focus-visible .ext-icon { stroke: #93c5fd; }
+
+  /* Bar visual per jalan */
+  .bar {
+    height: 5px; background: #334155; border-radius: 3px;
+    margin-top: 3px; margin-bottom: 4px; overflow: hidden;
+  }
+  .bar .bfill { height: 100%; background: #3b82f6; transition: width .5s ease; }
+  .bar .bfill.arteri { background: #ef4444; }
+  .bar .bfill.kolektor { background: #f59e0b; }
+  .bar .bfill.lokal { background: #10b981; }
+
+  /* ===== OUTPUT BOX ===== */
+  .output {
+    background: #14532d; border-left: 4px solid #10b981;
+    border-radius: 8px; padding: 10px 14px; margin-top: 6px;
+    font-size: 13px; color: #d1fae5; line-height: 1.5;
+  }
+  .output strong { display: block; margin-bottom: 3px; font-size: 12px; letter-spacing: .3px; }
+  .output b { font-weight: 800; }
+
+  /* ===== LEAD ===== */
+  .lead { text-align: center; justify-content: flex-start; }
+  .lead h1 { font-size: 20px; line-height: 1.3; margin-top: auto; }
+  .lead .sub { font-size: 13px; }
+  .lead .tags { display: flex; flex-wrap: wrap; justify-content: center; }
+  .lead .big-total {
+    margin: 20px auto;
+    background: linear-gradient(135deg, #1e3a8a, #064e3b);
+    border: 2px solid #10b981; border-radius: 16px;
+    padding: 20px 30px; display: inline-block;
+  }
+  .lead .big-total .lbl { font-size: 12px; color: #a7f3d0; font-weight: 600; letter-spacing: 1px; }
+  .lead .big-total .val { font-size: 36px; font-weight: 900; color: #6ee7b7; line-height: 1.1; margin-top: 4px; }
+  .lead p:last-child { margin-bottom: auto; }
+
+  /* ===== LEAD EXTRA (WILAYAH KERJA) ===== */
+  .lead-extra {
+    text-align: left; margin: 16px auto 18px; max-width: 560px; width: 100%;
+  }
+  .wk-box {
+    background: linear-gradient(135deg, #0b253f, #0f2e22);
+    border: 1px solid #2563eb; border-left: 4px solid #10b981;
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;
+  }
+  .wk-label {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px;
+    color: #7dd3fc; text-transform: uppercase; margin-bottom: 4px;
+  }
+  .wk-title {
+    font-size: 15px; font-weight: 800; color: #f1f5f9; line-height: 1.35;
+    margin-bottom: 6px;
+  }
+  .wk-title .q { color: #6ee7b7; }
+  .wk-note {
+    font-size: 12px; color: #94a3b8; line-height: 1.45;
+    border-top: 1px dashed #334155; padding-top: 8px; margin-top: 8px;
+  }
+  .wk-note b { color: #fbbf24; }
+
+  .stage-title {
+    font-size: 12px; font-weight: 700; letter-spacing: .6px;
+    color: #93c5fd; text-transform: uppercase;
+    margin: 14px 0 8px; display: flex; align-items: center; gap: 8px;
+  }
+  .stage-title::after {
+    content: ""; flex: 1; height: 1px;
+    background: linear-gradient(90deg, #334155, transparent);
+  }
+  .stage-card {
+    background: #1e293b; border-radius: 10px; padding: 12px 14px;
+    margin-bottom: 10px; border-left: 4px solid #3b82f6;
+  }
+  .stage-card.off { border-left-color: #a855f7; }
+  .stage-card .sc-head {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+  }
+  .stage-num {
+    width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; color: #0f172a;
+    background: #60a5fa;
+  }
+  .stage-card.off .stage-num { background: #c084fc; }
+  .sc-title { font-size: 12.5px; font-weight: 700; color: #e2e8f0; line-height: 1.35; }
+  .stage-card ol {
+    list-style: none; margin: 0; padding: 0;
+  }
+  .stage-card ol li {
+    font-size: 12px; color: #cbd5e1; line-height: 1.5;
+    padding: 4px 0 4px 22px; position: relative;
+  }
+  .stage-card ol li .rn {
+    position: absolute; left: 0; top: 4px;
+    font-size: 10.5px; font-weight: 800; color: #94a3b8;
+    width: 18px; text-align: right;
+  }
+  .stage-card.off ol li .rn { color: #c084fc; }
+  .stage-card.off ol li { color: #e9d5ff; }
+
+  /* ===== NAV BAWAH ===== */
+  .bottom-nav {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: #1e293b; border-top: 1px solid #334155;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    display: flex; align-items: center; gap: 10px; z-index: 20;
+  }
+  .nav-btn {
+    width: 52px; height: 52px; flex-shrink: 0;
+    background: #334155; color: #e2e8f0; border: 2px solid #475569;
+    border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: .2s; padding: 0;
+  }
+  .nav-btn:active:not(:disabled) { background: #3b82f6; border-color: #3b82f6; }
+  .nav-btn:disabled { opacity: .3; }
+  .nav-btn svg {
+    width: 30px; height: 30px; stroke: currentColor; stroke-width: 3;
+    fill: none; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .dots { flex: 1; display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #475569; cursor: pointer; transition: .25s;
+  }
+  .dot.active { background: #3b82f6; transform: scale(1.35); }
+
+  @media (max-width: 360px) {
+    .slide h1 { font-size: 16px; }
+    .row { font-size: 12.5px; }
+    .nav-btn { width: 48px; height: 48px; }
+    .wk-title { font-size: 13.5px; }
+    .stage-card ol li { font-size: 11.5px; }
+  }
+
+  @media (min-width: 700px) {
+    .slide { padding: 24px 40px 100px; }
+    .slide h1 { font-size: 22px; }
+    .bottom-nav { padding: 10px 30px calc(10px + env(safe-area-inset-bottom)); }
+    .nav-btn { width: 58px; height: 58px; }
+    .lead-extra { max-width: 620px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER TOTAL ===== -->
+<div class="total-panel">
+  <div class="head">
+    <span class="title">Total Inventarisasi Drainase</span>
+    <span class="grand-val" id="grandVal">0,000 km</span>
+  </div>
+  <div class="grand-track"><div class="grand-fill" id="grandFill"></div></div>
+  <div class="type-mini">
+    <div class="mini" style="border-left-color:#ef4444;">
+      <div class="mini-head"><b>Arteri</b><span class="mini-val">5,25 km</span></div>
+    </div>
+    <div class="mini" style="border-left-color:#f59e0b;">
+      <div class="mini-head"><b>Kolektor</b><span class="mini-val">2,90 km</span></div>
+    </div>
+    <div class="mini" style="border-left-color:#10b981;">
+      <div class="mini-head"><b>Lokal</b><span class="mini-val">17,244 km</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="deck" id="deck">
+
+  <!-- SLIDE 1 : LEAD -->
+  <section class="slide active lead">
+    <h1>INVENTARISASI SALURAN DRAINASE<br>BERDASARKAN TRACK JALAN</h1>
+    <p class="sub">Rekapitulasi Panjang Saluran yang akan di Survey per Jenis Jalan</p>
+    <div class="tags">
+      <span class="tag arteri">Arteri (Nasional)</span>
+      <span class="tag kolektor">Kolektor (Provinsi)</span>
+      <span class="tag lokal">Lokal (Kabupaten/Kota)</span>
+    </div>
+    <div class="big-total">
+      <div class="lbl">TOTAL KESELURUHAN</div>
+      <div class="val">25,394 km</div>
+    </div>
+    <p style="font-size:12px;color:#94a3b8;">
+      5,25 km + 2,9 km + 17,244 km
+    </p>
+
+    <!-- ===== WILAYAH KERJA ===== -->
+    <div class="lead-extra">
+      <div class="wk-box">
+        <div class="wk-label">Wilayah Kerja Dari</div>
+        <div class="wk-title">
+          &ldquo;<span class="q">PEKERJAAN PENYUSUNAN DATA BASE DRAINASE</span>&rdquo;
+        </div>
+        <div class="wk-note">
+          Yaitu <b>BATAS DELINIASI</b> &mdash;
+          survey inventarisasi saluran drainase ini dibagi dalam <b>2 tahapan</b>.
+        </div>
+      </div>
+
+      <div class="stage-title">Tahapan Survey</div>
+
+      <!-- TAHAP 1 -->
+      <div class="stage-card">
+        <div class="sc-head">
+          <span class="stage-num">1</span>
+          <span class="sc-title">
+            Berdasarkan saluran yang berada di kiri/kanan jalan dalam batas Deliniasi, yaitu:
+          </span>
+        </div>
+        <ol>
+          <li><span class="rn">I.</span>Jalan Arteri (Nasional)</li>
+          <li><span class="rn">II.</span>Jalan Kolektor (Provinsi)</li>
+          <li><span class="rn">III.</span>Jalan Lokal (Kabupaten/Kota)</li>
+        </ol>
+      </div>
+
+      <!-- TAHAP 2 -->
+      <div class="stage-card off">
+        <div class="sc-head">
+          <span class="stage-num">2</span>
+          <span class="sc-title">
+            Berdasarkan saluran yang tidak berada di kiri/kanan jalan dalam batas Deliniasi
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2 : JALAN ARTERI -->
+  <section class="slide">
+    <h1>1 &middot; Jalan Arteri (Nasional)</h1>
+    <p class="sub">Total panjang saluran yang akan di survey pada jalan arteri</p>
+
+    <div class="total-box" style="border-color:#ef4444;">
+      <span class="lbl">Total Arteri</span>
+      <span class="val" style="color:#fca5a5;">5,25 <small>km</small></span>
+    </div>
+
+    <div class="subgroup" style="border-left-color:#ef4444;">
+      <div class="row">
+        <div class="rl">
+          <span class="bullet">I</span>
+          <a class="road-link" href="https://www.google.com/maps/dir/'4.30456166,98.04665100'/'4.28591475,98.05960877'/@4.2952347,98.0426228,3007m/data=!3m2!1e3!4b1!4m10!4m9!1m3!2m2!1d98.046651!2d4.3045617!1m3!2m2!1d98.0596088!2d4.2859148!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">
+            JLN ARTERI_A
+            <svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+        <div class="rv">3 km</div>
+      </div>
+      <div class="bar"><div class="bfill arteri" style="width:100%"></div></div>
+
+      <div class="row">
+        <div class="rl">
+          <span class="bullet">II</span>
+          <a class="road-link" href="https://www.google.com/maps/dir/+4.28591475,98.05960877/'4.2852701,98.0588189'/'4.28370120,98.05818545'/'4.28131717,98.05698738'/'4.27507214,98.05764734'/@4.2820387,98.0540417,1788m/data=!3m1!1e3!4m22!4m21!1m3!2m2!1d98.0596088!2d4.2859148!1m3!2m2!1d98.0588189!2d4.2852701!1m3!2m2!1d98.0581854!2d4.2837012!1m3!2m2!1d98.0569874!2d4.2813172!1m3!2m2!1d98.0576473!2d4.2750721!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">
+            JLN ARTERI_B
+            <svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+        <div class="rv">1,3 km</div>
+      </div>
+      <div class="bar"><div class="bfill arteri" style="width:43.3%"></div></div>
+
+      <div class="row">
+        <div class="rl">
+          <span class="bullet">III</span>
+          <a class="road-link" href="https://www.google.com/maps/dir/'4.28676695,98.05923839'/'4.28680574,98.05905392'/'4.2874226,98.0576566'/'4.2852145,98.0574428'/'4.28133334,98.05699532'/@4.284389,98.0540969,1063m/data=!3m1!1e3!4m22!4m21!1m3!2m2!1d98.0592384!2d4.286767!1m3!2m2!1d98.0590539!2d4.2868057!1m3!2m2!1d98.0576566!2d4.2874226!1m3!2m2!1d98.0574428!2d4.2852145!1m3!2m2!1d98.0569953!2d4.2813333!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">
+            JLN ARTERI_C
+            <svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+        <div class="rv">950 m</div>
+      </div>
+      <div class="bar"><div class="bfill arteri" style="width:31.7%"></div></div>
+    </div>
+
+    <div class="output" style="background:#450a0a;border-left-color:#ef4444;">
+      <strong style="color:#fca5a5;">Perhitungan</strong>
+      3 km + 1,3 km + 0,95 km = <b style="color:#fca5a5;">5,25 km</b>
+    </div>
+  </section>
+
+  <!-- SLIDE 3 : JALAN KOLEKTOR -->
+  <section class="slide">
+    <h1>2 &middot; Jalan Kolektor (Provinsi)</h1>
+    <p class="sub">Total panjang saluran yang akan di survey pada jalan kolektor</p>
+
+    <div class="total-box" style="border-color:#f59e0b;">
+      <span class="lbl">Total Kolektor</span>
+      <span class="val" style="color:#fcd34d;">2,9 <small>km</small></span>
+    </div>
+
+    <div class="subgroup" style="border-left-color:#f59e0b;">
+      <div class="row">
+        <div class="rl">
+          <span class="bullet">I</span>
+          <a class="road-link" href="https://www.google.com/maps/dir/'4.29716217,98.04783998'/'4.29149215,98.03306183'/@4.2957016,98.0353152,2127m/data=!3m1!1e3!4m10!4m9!1m3!2m2!1d98.04784!2d4.2971622!1m3!2m2!1d98.0330618!2d4.2914922!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">
+            JLN KOLEKTOR_A
+            <svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+        <div class="rv">1,8 km</div>
+      </div>
+      <div class="bar"><div class="bfill kolektor" style="width:100%"></div></div>
+
+      <div class="row">
+        <div class="rl">
+          <span class="bullet">II</span>
+          <a class="road-link" href="https://www.google.com/maps/dir/'4.28370858,98.05817305'/'4.2837585,98.0595243'/'4.28422209,98.06036608'/@4.2839661,98.0566946,752m/data=!3m2!1e3!4b1!4m14!4m13!1m3!2m2!1d98.058173!2d4.2837086!1m3!2m2!1d98.0595243!2d4.2837585!1m3!2m2!1d98.0603661!2d4.2842221!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">
+            JLN KOLEKTOR_B
+            <svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+        <div class="rv">250 m</div>
+      </div>
+      <div class="bar"><div class="bfill kolektor" style="width:13.9%"></div></div>
+
+      <div class="row">
+        <div class="rl">
+          <span class="bullet">III</span>
+          <a class="road-link" href="https://www.google.com/maps/dir/'4.28422209,98.06036608'/'4.28804174,98.06717712'/@4.2861319,98.0611967,752m/data=!3m2!1e3!4b1!4m10!4m9!1m3!2m2!1d98.0603661!2d4.2842221!1m3!2m2!1d98.0671771!2d4.2880417!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">
+            JLN KOLEKTOR_C
+            <svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+        <div class="rv">850 m</div>
+      </div>
+      <div class="bar"><div class="bfill kolektor" style="width:47.2%"></div></div>
+    </div>
+
+    <div class="output" style="background:#451a03;border-left-color:#f59e0b;">
+      <strong style="color:#fcd34d;">Perhitungan</strong>
+      1,8 km + 0,25 km + 0,85 km = <b style="color:#fcd34d;">2,9 km</b>
+    </div>
+  </section>
+
+  <!-- SLIDE 4 : LOKAL - KARANG BARU -->
+  <section class="slide">
+    <h1>3 &middot; Jalan Lokal (Kab/Kota)</h1>
+    <p class="sub">3.I &mdash; Kecamatan Karang Baru</p>
+
+    <div class="total-box" style="border-color:#10b981;">
+      <span class="lbl">Subtotal Karang Baru</span>
+      <span class="val" style="color:#6ee7b7;">7,86 <small>km</small></span>
+    </div>
+
+    <div class="subgroup" style="border-left-color:#10b981;">
+      <div class="row"><div class="rl"><span class="bullet">A</span><a class="road-link" href="https://www.google.com/maps/dir/'4.2871047,98.0529534'/'4.28739276,98.05312600'/'4.28958900,98.05299119'/'4.29812263,98.05155920'/'4.29812263,98.05155920'/'4.3044743,98.0465996'/@4.2996923,98.0394882,1788m/data=!3m1!1e3!4m26!4m25!1m3!2m2!1d98.0529534!2d4.2871047!1m3!2m2!1d98.053126!2d4.2873928!1m3!2m2!1d98.0529912!2d4.289589!1m3!2m2!1d98.0515592!2d4.2981226!1m3!2m2!1d98.0515592!2d4.2981226!1m3!2m2!1d98.0465996!2d4.3044743!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_A<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">2,2 km</div></div>
+      <div class="row"><div class="rl"><span class="bullet">B</span><a class="road-link" href="https://www.google.com/maps/dir/'4.29586568,98.04822061'/'4.29496442,98.04658238'/@4.2955125,98.0466593,188m/data=!3m1!1e3!4m10!4m9!1m3!2m2!1d98.0482206!2d4.2958657!1m3!2m2!1d98.0465824!2d4.2949644!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_B<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">210 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">C</span><a class="road-link" href="https://www.google.com/maps/dir/'4.29349931,98.04890586'/'4.29328866,98.04797085'/'4.29629866,98.04547456'/@4.2947308,98.045801,447m/data=!3m1!1e3!4m14!4m13!1m3!2m2!1d98.0489059!2d4.2934993!1m3!2m2!1d98.0479708!2d4.2932887!1m3!2m2!1d98.0454746!2d4.2962987!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_C<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">550 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">D</span><a class="road-link" href="https://www.google.com/maps/dir/'4.29614697,98.04529260'/'4.29441761,98.04472119'/@4.2951344,98.044303,188m/data=!3m1!1e3!4m10!4m9!1m3!2m2!1d98.0452926!2d4.296147!1m3!2m2!1d98.0447212!2d4.2944176!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_D<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">200 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">E</span><a class="road-link" href="https://www.google.com/maps/dir/'4.29111528,98.04966963'/'4.29210106,98.04886203'/'4.2921985,98.0476946'/'4.2943946,98.0447259'/'4.29443306,98.04420245'/'4.28726520,98.03937194'/'4.28655377,98.03768136'/'4.2856172,98.0351945'/@4.290045,98.0321323,3007m/data=!3m2!1e3!4b1!4m34!4m33!1m3!2m2!1d98.0496696!2d4.2911153!1m3!2m2!1d98.048862!2d4.2921011!1m3!2m2!1d98.0476946!2d4.2921985!1m3!2m2!1d98.0447259!2d4.2943946!1m3!2m2!1d98.0442024!2d4.2944331!1m3!2m2!1d98.0393719!2d4.2872652!1m3!2m2!1d98.0376814!2d4.2865538!1m3!2m2!1d98.0351945!2d4.2856172!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_E<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">2,3 km</div></div>
+      <div class="row"><div class="rl"><span class="bullet">F</span><a class="road-link" href="https://www.google.com/maps/dir/'4.2885960,98.0515434'/'4.2855983,98.0508768'/'4.2828875,98.0503218'/'4.2818519,98.0491348'/'4.2778760,98.0476905'/'4.2766916,98.0491562'/@4.2827705,98.0446743,1788m/data=!3m1!1e3!4m26!4m25!1m3!2m2!1d98.0515434!2d4.288596!1m3!2m2!1d98.0508768!2d4.2855983!1m3!2m2!1d98.0503218!2d4.2828875!1m3!2m2!1d98.0491348!2d4.2818519!1m3!2m2!1d98.0476905!2d4.277876!1m3!2m2!1d98.0491562!2d4.2766916!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_F<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">1,5 km</div></div>
+      <div class="row"><div class="rl"><span class="bullet">G</span><a class="road-link" href="https://www.google.com/maps/dir/'4.28287934,98.05024420'/'4.2833189,98.0486542'/'4.28692998,98.04801069'/'4.28806019,98.04683339'/'4.28843188,98.04576878'/@4.2860381,98.044408,1063m/data=!3m1!1e3!4m22!4m21!1m3!2m2!1d98.0502442!2d4.2828793!1m3!2m2!1d98.0486542!2d4.2833189!1m3!2m2!1d98.0480107!2d4.28693!1m3!2m2!1d98.0468334!2d4.2880602!1m3!2m2!1d98.0457688!2d4.2884319!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_G<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">900 m</div></div>
+    </div>
+
+    <div class="output">
+      <strong>Perhitungan</strong>
+      2,2 + 0,21 + 0,55 + 0,2 + 2,3 + 1,5 + 0,9 = <b>7,86 km</b>
+    </div>
+  </section>
+
+  <!-- SLIDE 5 : LOKAL - KUALA SIMPANG KIRI -->
+  <section class="slide">
+    <h1>3 &middot; Jalan Lokal (Kab/Kota)</h1>
+    <p class="sub">3.II &mdash; Kota Lintang / Kuala Simpang Sisi Kiri</p>
+
+    <div class="total-box" style="border-color:#10b981;">
+      <span class="lbl">Subtotal Sisi Kiri</span>
+      <span class="val" style="color:#6ee7b7;">4,454 <small>km</small></span>
+    </div>
+
+    <div class="subgroup" style="border-left-color:#10b981;">
+      <div class="row"><div class="rl"><span class="bullet">A</span><a class="road-link" href="https://www.google.com/maps/dir/'4.28693986,98.05739986'/'4.28782305,98.05715347'/'4.2884323,98.0571652'/'4.28960119,98.05752012'/'4.29607045,98.05720645'/@4.2915537,98.0520143,1504m/data=!3m1!1e3!4m22!4m21!1m3!2m2!1d98.0573999!2d4.2869399!1m3!2m2!1d98.0571535!2d4.287823!1m3!2m2!1d98.0571652!2d4.2884323!1m3!2m2!1d98.0575201!2d4.2896012!1m3!2m2!1d98.0572064!2d4.2960704!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_H<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">1,1 km</div></div>
+      <div class="row"><div class="rl"><span class="bullet">B</span><a class="road-link" href="https://www.google.com/maps/dir/'4.29607045,98.05720645'/'4.29594263,98.05792460'/'4.29542630,98.05943995'/'4.29471403,98.06086365'/'4.29416070,98.06132784'/@4.2941567,98.060768,149m/data=!3m1!1e3!4m22!4m21!1m3!2m2!1d98.0572064!2d4.2960704!1m3!2m2!1d98.0579246!2d4.2959426!1m3!2m2!1d98.05944!2d4.2954263!1m3!2m2!1d98.0608636!2d4.294714!1m3!2m2!1d98.0613278!2d4.2941607!3e2!10m1!2e3?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_I<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">604 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">C</span><a class="road-link" href="https://www.google.com/maps/dir/'4.2882086,98.0584300'/'4.29375453,98.06157549'/@4.2927822,98.0592833,632m/data=!3m1!1e3!4m10!4m9!1m3!2m2!1d98.05843!2d4.2882086!1m3!2m2!1d98.0615755!2d4.2937545!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_J<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">700 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">D</span><a class="road-link" href="https://www.google.com/maps/dir/'4.28666047,98.06053526'/'4.28841843,98.05716861'/@4.2875513,98.0575709,376m/data=!3m2!1e3!4b1!4m10!4m9!1m3!2m2!1d98.0605353!2d4.2866605!1m3!2m2!1d98.0571686!2d4.2884184!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_K<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">450 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">E</span><a class="road-link" href="https://www.google.com/maps/dir/'4.29376084,98.06159189'/'4.28937961,98.06465623'/@4.2897927,98.0613214,752m/data=!3m1!1e3!4m10!4m9!1m3!2m2!1d98.0615919!2d4.2937608!1m3!2m2!1d98.0646562!2d4.2893796!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_L<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">600 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">F</span><a class="road-link" href="https://www.google.com/maps/dir/'4.28595324,98.05967541'/'4.28949692,98.06488791'/'4.29089501,98.06743245'/@4.2884212,98.058405,1504m/data=!3m2!1e3!4b1!4m14!4m13!1m3!2m2!1d98.0596754!2d4.2859532!1m3!2m2!1d98.0648879!2d4.2894969!1m3!2m2!1d98.0674324!2d4.290895!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_M<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">1 km</div></div>
+    </div>
+
+    <div class="output">
+      <strong>Perhitungan</strong>
+      1,1 + 0,604 + 0,7 + 0,45 + 0,6 + 1 = <b>4,454 km</b>
+    </div>
+  </section>
+
+  <!-- SLIDE 6 : LOKAL - KUALA SIMPANG KANAN -->
+  <section class="slide">
+    <h1>3 &middot; Jalan Lokal (Kab/Kota)</h1>
+    <p class="sub">3.III &mdash; Kota Lintang / Kuala Simpang Sisi Kanan</p>
+
+    <div class="total-box" style="border-color:#10b981;">
+      <span class="lbl">Subtotal Sisi Kanan</span>
+      <span class="val" style="color:#6ee7b7;">4,93 <small>km</small></span>
+    </div>
+
+    <div class="subgroup" style="border-left-color:#10b981;">
+      <div class="row"><div class="rl"><span class="bullet">A</span><a class="road-link" href="https://www.google.com/maps/dir/'4.28586584,98.05960441'/'4.2825887,98.0609383'/'4.2798443,98.0616365'/'4.27962526,98.06224387'/'4.27376310,98.05951501'/'4.27091172,98.05914889'/@4.2783947,98.0504015,3007m/data=!3m2!1e3!4b1!4m26!4m25!1m3!2m2!1d98.0596044!2d4.2858658!1m3!2m2!1d98.0609383!2d4.2825887!1m3!2m2!1d98.0616365!2d4.2798443!1m3!2m2!1d98.0622439!2d4.2796253!1m3!2m2!1d98.059515!2d4.2737631!1m3!2m2!1d98.0591489!2d4.2709117!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_N<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">1,8 km</div></div>
+      <div class="row"><div class="rl"><span class="bullet">B</span><a class="road-link" href="https://www.google.com/maps/dir/'4.27637513,98.06056417'/'4.27727576,98.05730694'/@4.2768437,98.0576482,376m/data=!3m1!1e3!4b1!4m10!4m9!1m3!2m2!1d98.0605642!2d4.2763751!1m3!2m2!1d98.0573069!2d4.2772758!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_O<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">400 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">C</span><a class="road-link" href="https://www.google.com/maps/dir/'4.28273444,98.05844314'/'4.27984427,98.06160009'/@4.2813002,98.0587422,376m/data=!3m1!1e3!4b1!4m10!4m9!1m3!2m2!1d98.0584431!2d4.2827344!1m3!2m2!1d98.0616001!2d4.2798443!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_P<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">500 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">D</span><a class="road-link" href="https://www.google.com/maps/dir/'4.28255800,98.06090664'/'4.28284039,98.05827096'/@4.2827583,98.0583005,532m/data=!3m1!1e3!4m10!4m9!1m3!2m2!1d98.0609066!2d4.282558!1m3!2m2!1d98.058271!2d4.2828404!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_Q<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">300 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">E</span><a class="road-link" href="https://www.google.com/maps/dir/'4.28371075,98.05819291'/'4.28366771,98.05707279'/@4.2839351,98.0566768,266m/data=!3m1!1e3!4m10!4m9!1m3!2m2!1d98.0581929!2d4.2837108!1m3!2m2!1d98.0570728!2d4.2836677!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_R<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">130 m</div></div>
+      <div class="row"><div class="rl"><span class="bullet">F</span><a class="road-link" href="https://www.google.com/maps/dir/'4.27963661,98.06224765'/'4.27852533,98.06438319'/'4.2796858,98.0653595'/'4.2810040,98.0667988'/'4.2810469,98.0682948'/'4.2832177,98.0687867'/'4.2837563,98.0674963'/'4.28494266,98.06576378'/'4.2866474,98.0647925'/@4.284324,98.0621171,1063m/data=!3m1!1e3!4m38!4m37!1m3!2m2!1d98.0622477!2d4.2796366!1m3!2m2!1d98.0643832!2d4.2785253!1m3!2m2!1d98.0653595!2d4.2796858!1m3!2m2!1d98.0667988!2d4.281004!1m3!2m2!1d98.0682948!2d4.2810469!1m3!2m2!1d98.0687867!2d4.2832177!1m3!2m2!1d98.0674963!2d4.2837563!1m3!2m2!1d98.0657638!2d4.2849427!1m3!2m2!1d98.0647925!2d4.2866474!3e2?entry=ttu&g_ep=EgoyMDI2MTAxMy4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer">JLN LOKAL_S<svg class="ext-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></div><div class="rv">1,8 km</div></div>
+    </div>
+
+    <div class="output">
+      <strong>Perhitungan</strong>
+      1,8 + 0,4 + 0,5 + 0,3 + 0,13 + 1,8 = <b>4,93 km</b>
+    </div>
+  </section>
+
+  <!-- SLIDE 7 : REKAP TOTAL -->
+  <section class="slide">
+    <h1>Rekapitulasi Total</h1>
+    <p class="sub">Gabungan seluruh jenis jalan</p>
+
+    <div class="subgroup" style="border-left-color:#ef4444;">
+      <div class="sg-head">
+        <span class="sg-title" style="color:#fca5a5;">1. Jalan Arteri (Nasional)</span>
+        <span class="sg-val" style="color:#fca5a5;">5,25 km</span>
+      </div>
+      <div class="bar"><div class="bfill arteri" style="width:20.7%"></div></div>
+    </div>
+
+    <div class="subgroup" style="border-left-color:#f59e0b;">
+      <div class="sg-head">
+        <span class="sg-title" style="color:#fcd34d;">2. Jalan Kolektor (Provinsi)</span>
+        <span class="sg-val" style="color:#fcd34d;">2,9 km</span>
+      </div>
+      <div class="bar"><div class="bfill kolektor" style="width:11.4%"></div></div>
+    </div>
+
+    <div class="subgroup" style="border-left-color:#10b981;">
+      <div class="sg-head">
+        <span class="sg-title" style="color:#6ee7b7;">3. Jalan Lokal (Kabupaten/Kota)</span>
+        <span class="sg-val" style="color:#6ee7b7;">17,244 km</span>
+      </div>
+      <div class="bar"><div class="bfill lokal" style="width:67.9%"></div></div>
+
+      <div class="row" style="padding-left:8px;"><div class="rl">3.I Kec. Karang Baru</div><div class="rv">7,86 km</div></div>
+      <div class="row" style="padding-left:8px;"><div class="rl">3.II Kuala Simpang Kiri</div><div class="rv">4,454 km</div></div>
+      <div class="row" style="padding-left:8px;"><div class="rl">3.III Kuala Simpang Kanan</div><div class="rv">4,93 km</div></div>
+    </div>
+
+    <div class="total-box" style="border-color:#10b981; margin-top:14px;">
+      <span class="lbl" style="color:#a7f3d0;">TOTAL KESELURUHAN</span>
+      <span class="val" style="color:#6ee7b7;">25,394 <small>km</small></span>
+    </div>
+
+    <div class="output">
+      <strong>Perhitungan Total</strong>
+      5,25 km + 2,9 km + 17,244 km = <b>25,394 km</b>
+    </div>
+  </section>
+
+</div>
+
+<!-- ===== NAV BAWAH ===== -->
+<div class="bottom-nav">
+  <button class="nav-btn" id="prev" onclick="go(-1)" aria-label="Sebelumnya">
+    <svg viewBox="0 0 24 24"><polyline points="15 5 8 12 15 19"></polyline></svg>
+  </button>
+  <div class="dots" id="dots"></div>
+  <button class="nav-btn" id="next" onclick="go(1)" aria-label="Berikutnya">
+    <svg viewBox="0 0 24 24"><polyline points="9 5 16 12 9 19"></polyline></svg>
+  </button>
+</div>
+
+<script>
+  var slides = document.querySelectorAll('.slide');
+  var dotsWrap = document.getElementById('dots');
+  var grandFill = document.getElementById('grandFill');
+  var grandVal = document.getElementById('grandVal');
+  var idx = 0;
+
+  var TOTAL_KM = 25.394;
+
+  for (var i = 0; i < slides.length; i++) {
+    var d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.setAttribute('data-i', i);
+    d.onclick = function () { show(parseInt(this.getAttribute('data-i'), 10)); };
+    dotsWrap.appendChild(d);
+  }
+  var dots = document.querySelectorAll('.dot');
+
+  function show(n) {
+    slides[idx].classList.remove('active');
+    dots[idx].classList.remove('active');
+    if (n < 0) n = 0;
+    if (n > slides.length - 1) n = slides.length - 1;
+    idx = n;
+    slides[idx].classList.add('active');
+    dots[idx].classList.add('active');
+    slides[idx].scrollTop = 0;
+    document.getElementById('prev').disabled = (idx === 0);
+    document.getElementById('next').disabled = (idx === slides.length - 1);
+    updateHeader();
+  }
+  function go(dir) { show(idx + dir); }
+
+  function updateHeader() {
+    var map = [
+      { val: TOTAL_KM, pct: 100 },
+      { val: 5.25, pct: (5.25/TOTAL_KM)*100 },
+      { val: 2.9, pct: (2.9/TOTAL_KM)*100 },
+      { val: 7.86, pct: (7.86/TOTAL_KM)*100 },
+      { val: 4.454, pct: (4.454/TOTAL_KM)*100 },
+      { val: 4.93, pct: (4.93/TOTAL_KM)*100 },
+      { val: TOTAL_KM, pct: 100 }
+    ];
+    var m = map[idx] || map[0];
+    grandVal.textContent = m.val.toFixed(3).replace('.', ',') + ' km';
+    grandFill.style.width = m.pct + '%';
+  }
+
+  var startX = 0, startY = 0, swiping = false;
+  var deck = document.getElementById('deck');
+  deck.addEventListener('touchstart', function (e) {
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    swiping = false;
+  }, { passive: true });
+  deck.addEventListener('touchmove', function (e) {
+    var dx = e.touches[0].clientX - startX;
+    var dy = e.touches[0].clientY - startY;
+    if (Math.abs(dx) > 25 && Math.abs(dx) > Math.abs(dy) * 2) swiping = true;
+  }, { passive: true });
+  deck.addEventListener('touchend', function (e) {
+    if (!swiping) return;
+    var dx = e.changedTouches[0].clientX - startX;
+    var dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) go(dx < 0 ? 1 : -1);
+    swiping = false;
+  }, { passive: true });
+
+  show(0);
+</script>
+</body>
+</html>
